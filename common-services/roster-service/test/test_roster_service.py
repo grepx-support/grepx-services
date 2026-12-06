@@ -77,3 +77,19 @@ def test_clock_in_and_out_with_a_pin(h):
     went = call(h, action="CLOCK", employee_id="e1", site_id="k1", verified=True, at="2026-11-16T17:05")
     assert went.fields["clocked"] == "out" and went.fields["attendance"]["worked_min"] == 465 - 30
     assert call(h, action="WEEK", week="2026-11-16").fields["week"]["attendance"][0]["worked_min"] == 435
+
+
+def test_correct_sets_the_day_and_retires_extra_records(h):
+    assert call(h, action="SET_PIN", employee_id="e1", pin="4321").ok
+    call(h, action="CLOCK", employee_id="e1", site_id="k1", pin="4321", at="2026-11-20T09:00")
+    call(h, action="CLOCK", employee_id="e1", site_id="k1", pin="4321", at="2026-11-20T09:05")       # out by mistake
+    call(h, action="CLOCK", employee_id="e1", site_id="k1", pin="4321", at="2026-11-20T13:00")       # in again, never out
+    v = call(h, action="CORRECT", employee_id="e1", date="2026-11-20", clock_in="09:00", clock_out="18:00", reason="forgot", actor_id="boss")
+    assert v.ok and v.fields["attendance"]["worked_min"] == 540 and v.fields["attendance"]["corrected"]["reason"] == "forgot"
+    rows = [r for r in h.rows("attendance") if r.get("date") == "2026-11-20"]
+    assert sum(r.get("worked_min", 0) for r in rows if not r.get("superseded")) == 540 and sum(1 for r in rows if r.get("superseded")) == 1
+    night = call(h, action="CORRECT", employee_id="e2", date="2026-11-21", clock_in="22:00", clock_out="06:00")
+    assert night.ok and night.fields["attendance"]["worked_min"] == 480
+    assert call(h, action="CORRECT", employee_id="x9", date="2026-11-21", clock_in="09:00", clock_out="10:00").reason == "UNKNOWN_EMPLOYEE"
+    assert call(h, action="CORRECT", employee_id="e1", date="2026-13-01", clock_in="09:00", clock_out="10:00").reason == "INVALID_DATE"
+    assert call(h, action="CORRECT", employee_id="e1", date="2026-11-22", clock_in="9am", clock_out="10:00").reason == "INVALID_TIME"

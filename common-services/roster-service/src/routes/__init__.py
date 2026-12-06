@@ -6,7 +6,7 @@
 from grepx_service import ActionDispatcher
 
 from dto import RosterAction
-from . import clock, copy_week, publish_week, remove_shift, save_shift, set_pin, week
+from . import clock, copy_week, correct, publish_week, remove_shift, save_shift, set_pin, week
 
 TABLE = "roster_requests"
 ROUTES = {
@@ -17,5 +17,6 @@ ROUTES = {
     RosterAction.WEEK: week.handle,
     RosterAction.SET_PIN: set_pin.handle,
     RosterAction.CLOCK: clock.handle,
+    RosterAction.CORRECT: correct.handle,
 }
 handle = ActionDispatcher(ROUTES, RosterAction, TABLE)

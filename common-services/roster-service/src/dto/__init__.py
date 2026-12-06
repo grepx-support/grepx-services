@@ -20,6 +20,7 @@ class RosterAction(str, Enum):
     WEEK = "WEEK"                  # a site's week: shifts, hours and cost per person, warnings
     SET_PIN = "SET_PIN"            # the person's clock PIN (only its hash is kept)
     CLOCK = "CLOCK"                # clock in, or out when already in (PIN or the person's own login)
+    CORRECT = "CORRECT"            # set a day's times by hand (a forgotten clock-out, a wrong one) - after a manager's yes
 
 
 class ReasonCode(str, Enum):
