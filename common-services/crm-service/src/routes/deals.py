@@ -26,9 +26,10 @@ def save_deal(ctx: RequestContext) -> None:
                 raise ValueError("UNKNOWN_CONTACT")
         fields = {k: ctx.get(k) for k in ("title", "stage", "value", "currency", "contact_id", "company_id", "owner_id", "owner_name",
                                           "source", "notes", "expected_close", "goods") if ctx.get(k) is not None}
-        row = {**clean_deal(fields, stages(ctx, t), cur), "tenant_id": t, "created_at": (cur or {}).get("created_at") or today(ctx)}
+        pipe = (cur or {}).get("pipeline") or ctx.text("pipeline")[:40]              # a deal stays on the board it started on
+        row = {**clean_deal(fields, stages(ctx, t, pipe), cur), "pipeline": pipe, "tenant_id": t, "created_at": (cur or {}).get("created_at") or today(ctx)}
         if cur is None:
-            row["order"] = len([d for d in deals(ctx, t, stage=row["stage"]) if d.get("state") == "open"])
+            row["order"] = len([d for d in deals(ctx, t, stage=row["stage"]) if d.get("state") == "open" and (d.get("pipeline") or "") == pipe])
         return {"deal": save(ctx, DEALS, key or None, row, "deal_id")}
     run(ctx, body)
 
@@ -37,11 +38,12 @@ def move_deal(ctx: RequestContext) -> None:
     def body(t):
         deal = _deal(ctx, t)
         stage = ctx.text("stage") or deal["stage"]
-        if stage not in {s["stage_id"] for s in stages(ctx, t)}:
+        if stage not in {s["stage_id"] for s in stages(ctx, t, deal.get("pipeline") or "")}:
             raise ValueError("INVALID_STAGE")
         if deal.get("state") != "open":
             raise ValueError("DEAL_CLOSED")
-        column = move(deals(ctx, t), deal["deal_id"], stage, int(ctx.get("index") or 0))
+        same_board = [d for d in deals(ctx, t) if (d.get("pipeline") or "") == (deal.get("pipeline") or "")]
+        column = move(same_board, deal["deal_id"], stage, int(ctx.get("index") or 0))
         for d in column:
             save(ctx, DEALS, d["deal_id"], {**d, "moved_at": now_iso()} if d["deal_id"] == deal["deal_id"] else d, "deal_id")
         return {"deal": next(d for d in column if d["deal_id"] == deal["deal_id"]), "column": [d["deal_id"] for d in column]}

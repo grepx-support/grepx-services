@@ -7,15 +7,19 @@ from grepx_service import RequestContext
 
 from domain import board, bucket, clean_stages, insights
 from dto import CONTACTS, PIPELINES
-from .common import activities, contacts, deals, mine, plain, run, stages, today
+from .common import activities, contacts, deals, mine, pipeline_key, plain, run, stages, today
 
 
 def save_pipeline(ctx: RequestContext) -> None:
     def body(t):
-        rows = clean_stages(ctx.get("stages"))
-        ctx.emitter.submit(PIPELINES, t, "ACCEPTED", {"tenant_id": t, "stages": rows})
-        return {"stages": rows}
+        rows, name = clean_stages(ctx.get("stages")), _pipeline(ctx)
+        ctx.emitter.submit(PIPELINES, pipeline_key(t, name), "ACCEPTED", {"tenant_id": t, "pipeline": name, "stages": rows})
+        return {"stages": rows, "pipeline": name}
     run(ctx, body)
+
+
+def _pipeline(ctx: RequestContext) -> str:
+    return ctx.text("pipeline")[:40]
 
 
 def _last_touch(acts: list[dict]) -> dict[str, str]:
@@ -28,7 +32,8 @@ def _last_touch(acts: list[dict]) -> dict[str, str]:
 
 def board_view(ctx: RequestContext) -> None:
     def body(t):
-        st, ds = stages(ctx, t), deals(ctx, t)
+        name = _pipeline(ctx)
+        st, ds = stages(ctx, t, name), [d for d in deals(ctx, t) if (d.get("pipeline") or "") == name]
         owner = ctx.text("owner_id")
         if owner:
             ds = [d for d in ds if d.get("owner_id") == owner]

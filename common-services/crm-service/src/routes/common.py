@@ -31,8 +31,14 @@ def mine(ctx: RequestContext, table: str, key: str, t: str) -> dict | None:
     return row if row and row.get("tenant_id") == t else None
 
 
-def stages(ctx: RequestContext, t: str) -> list[dict]:
-    return stages_of(ctx.read.accepted_one(PIPELINES, t))
+def pipeline_key(t: str, pipeline: str = "") -> str:
+    """One row per pipeline: the business's own (sales) is keyed by the business, a named one (recruitment, ...) by
+    business:name - so every product can run several boards on the same CRM."""
+    return f"{t}:{pipeline}" if pipeline else t
+
+
+def stages(ctx: RequestContext, t: str, pipeline: str = "") -> list[dict]:
+    return stages_of(ctx.read.accepted_one(PIPELINES, pipeline_key(t, pipeline)))
 
 
 def rows(ctx: RequestContext, table: str, key: str, t: str, **eq) -> list[dict]:

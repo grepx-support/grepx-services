@@ -64,3 +64,17 @@ def test_contacts_deals_activities_and_views(h):
     assert call(h, tenant="b2", action="BOARD").fields["open_value"] == 0
     stages = call(h, action="SAVE_PIPELINE", stages=[{"name": "Lead", "chance": 10}, {"name": "Won soon", "chance": 90}]).fields["stages"]
     assert [s["stage_id"] for s in stages] == ["lead", "won-soon"]
+
+
+def test_named_pipelines_keep_their_own_boards(h):
+    """A product runs several boards on one CRM (sales, recruitment, ...): each with its stages and only its deals."""
+    hire = call(h, action="SAVE_PIPELINE", pipeline="recruitment", stages=[{"name": "Applied"}, {"name": "Interview"}, {"name": "Offer"}]).fields
+    assert [s["stage_id"] for s in hire["stages"]] == ["applied", "interview", "offer"] and hire["pipeline"] == "recruitment"
+    c = call(h, action="SAVE_CONTACT", name="Asha Rao", kind="person").fields["contact"]["contact_id"]
+    d = call(h, action="SAVE_DEAL", pipeline="recruitment", title="Asha Rao - QA", contact_id=c).fields["deal"]
+    assert (d["pipeline"], d["stage"]) == ("recruitment", "applied")
+    assert call(h, action="MOVE_DEAL", deal_id=d["deal_id"], stage="interview").ok
+    assert call(h, action="MOVE_DEAL", deal_id=d["deal_id"], stage="qualified").reason == "INVALID_STAGE"   # a sales stage
+    board = call(h, action="BOARD", pipeline="recruitment").fields
+    assert [x["stage_id"] for x in board["stages"]] == ["applied", "interview", "offer"] and board["stages"][1]["count"] == 1
+    assert all(x["count"] == 0 or all(dd.get("pipeline", "") == "" for dd in x["deals"]) for x in call(h, action="BOARD").fields["stages"])
