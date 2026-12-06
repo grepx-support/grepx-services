@@ -26,8 +26,17 @@ class SmtpEmailChannel(Channel):
         if self.port != 465:
             smtp.starttls()
         if self.user:
-            smtp.login(self.user, self.password)
+            self._login(smtp)
         return smtp
+
+    def _login(self, smtp) -> None:
+        """One AUTH PLAIN when offered: smtplib's login() tries the next method after a refusal, and Gmail hangs up
+        on the second try, so "Username and Password not accepted" turned into "Connection unexpectedly closed"."""
+        smtp.ehlo_or_helo_if_needed()
+        if "plain" not in smtp.esmtp_features.get("auth", "").lower().split():
+            return smtp.login(self.user, self.password)
+        smtp.user, smtp.password = self.user, self.password
+        smtp.auth("PLAIN", smtp.auth_plain)
 
     def check(self) -> str:
         with self._connect():
