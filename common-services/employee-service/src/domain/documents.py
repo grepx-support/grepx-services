@@ -18,7 +18,8 @@ def clean_document(raw: dict) -> dict:
     if not kind:
         raise ValueError("INVALID_DOCUMENT")
     return {"doc_id": text(raw.get("doc_id"), 40), "kind": kind, "number": text(raw.get("number"), 60),
-            "issued_on": day(raw.get("issued_on")), "expires_on": day(raw.get("expires_on")), "file_id": text(raw.get("file_id"), 64)}
+            "issued_on": day(raw.get("issued_on")), "expires_on": day(raw.get("expires_on")), "file_id": text(raw.get("file_id"), 64),
+            "name": text(raw.get("name"), 120)}                     # the file's name as uploaded (shown and opened by it)
 
 
 def state(doc: dict, today: date, warn_days: int = WARN_DAYS) -> str:

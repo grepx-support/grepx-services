@@ -47,7 +47,8 @@ def test_employees_documents_and_leaving(h):
     doc = call(h, action="SET_DOCUMENT", employee_id=eid, document={"kind": "Food handler licence", "expires_on": "2020-01-01"})
     did = doc.fields["employee"]["documents"][0]["doc_id"]
     call(h, action="SET_DOCUMENT", employee_id=eid, document={"doc_id": did, "kind": "Food handler licence", "expires_on": "2099-01-01"})
-    call(h, action="SET_DOCUMENT", employee_id=eid, document={"kind": "Visa", "expires_on": "2026-01-20"})
+    visa = call(h, action="SET_DOCUMENT", employee_id=eid, document={"kind": "Visa", "expires_on": "2026-01-20", "file_id": "m9", "name": "visa scan.pdf"})
+    assert visa.fields["employee"]["documents"][-1]["name"] == "visa scan.pdf"
     row = h.read.accepted_one("employees", eid)
     assert len(row["documents"]) == 2
     team = call(h, action="TEAM", site_id="s1").fields
