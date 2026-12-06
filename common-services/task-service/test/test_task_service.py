@@ -77,3 +77,13 @@ def test_tick_should_remind_once(h):
     assert handle_tick(app, tick, cfg, now=datetime(2026, 1, 1, 9, 0)) == 1
     assert handle_tick(app, Row("t2", {"status": "NEW", "job": "task-reminders"}), cfg, now=datetime(2026, 1, 1, 10, 0)) == 0
     assert task(h, tid)["reminded_at"].startswith("2026-01-01T09")
+
+
+def test_comment_and_status_note_land_in_history(h):
+    call(h, action="CREATE", task_id="t9", title="Payslip wrong")
+    assert call(h, action="COMMENT", task_id="t9", text="Which month?").ok
+    assert call(h, action="COMMENT", task_id="t9", text="x", actor_id="stranger").reason == "NOT_ALLOWED"
+    assert call(h, action="COMMENT", task_id="t9", text=" ").reason == "MISSING_FIELD"
+    assert call(h, action="CHANGE_STATUS", task_id="t9", state="done", note="Fixed in next run").ok
+    ev = [(e["action"], e["detail"]) for e in task(h, "t9")["events"]]
+    assert ("comment", "Which month?") in ev and ("status", "todo -> done: Fixed in next run") in ev

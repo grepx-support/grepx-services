@@ -11,6 +11,7 @@ from . import update
 from . import change_status
 from . import claim
 from . import delete
+from . import comment
 
 TABLE = "task_requests"
 ROUTES = {
@@ -19,5 +20,6 @@ ROUTES = {
     TaskAction.CHANGE_STATUS: change_status.handle,
     TaskAction.CLAIM: claim.handle,
     TaskAction.DELETE: delete.handle,
+    TaskAction.COMMENT: comment.handle,
 }
 handle = ActionDispatcher(ROUTES, TaskAction, TABLE)

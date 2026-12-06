@@ -2,7 +2,7 @@
 # This file is part of the GrepX platform and is proprietary and confidential.
 # Unauthorised copying, use, modification or distribution is strictly prohibited.
 
-"""CHANGE_STATUS — move a task across the board (todo / in_progress / blocked / done)."""
+"""CHANGE_STATUS — move a task across the board (todo / in_progress / blocked / done), with an optional note."""
 from grepx_service import RequestContext
 
 from domain import can_edit
@@ -20,4 +20,5 @@ def handle(ctx: RequestContext) -> None:
     if not can_edit(task, ctx.text(F.ACTOR_ID), bool(ctx.get(F.ACTOR_IS_MANAGER, False))):
         return ctx.reject(ReasonCode.NOT_ALLOWED)
     previous, task[F.STATE.value] = task.get(F.STATE.value), state
-    save(ctx, task, "status", f"{previous} -> {state}")
+    note = (ctx.text("note") or "")[:2000]
+    save(ctx, task, "status", f"{previous} -> {state}" + (f": {note}" if note else ""))

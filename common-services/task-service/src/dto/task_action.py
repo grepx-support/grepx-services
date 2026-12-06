@@ -12,3 +12,4 @@ class TaskAction(str, Enum):
     CHANGE_STATUS = "CHANGE_STATUS"
     CLAIM = "CLAIM"
     DELETE = "DELETE"
+    COMMENT = "COMMENT"         # a note on the task's history (helpdesk replies); same people as may edit it
