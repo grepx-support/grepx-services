@@ -8,13 +8,14 @@ from enum import Enum
 import grepx_contracts as gc
 
 SETTINGS, RUNS, SLIPS, ADJUSTMENTS = "payroll_settings", "pay_runs", "payslips", "pay_adjustments"
+NEXT_MONTH = "next"               # ADJUST's month: the first month from today not final yet
 EMPLOYEES, ATTENDANCE, LEAVES = gc.employee.EMPLOYEES, gc.roster.ATTENDANCE, gc.leave.LEAVES     # read only
 
 
 class PayrollAction(str, Enum):
     SETTINGS = "SETTINGS"          # the business's country and every rate (country defaults + its own changes), and the countries offered
     SET_SETTINGS = "SET_SETTINGS"  # change the country or any rate
-    ADJUST = "ADJUST"              # a bonus, an advance to recover, or another deduction for one person and month
+    ADJUST = "ADJUST"              # a bonus, a reimbursement (untaxed, on top of net), an advance to recover, or another deduction - one person, one month (or "next")
     REMOVE_ADJUSTMENT = "REMOVE_ADJUSTMENT"
     RUN = "RUN"                    # work out the month's payslips (again, while the run is a draft)
     FINALISE = "FINALISE"          # lock the month: payslips can be sent and no longer change
@@ -36,4 +37,4 @@ class ReasonCode(str, Enum):
     NO_CONTACT = "NO_CONTACT"
 
 
-__all__ = ["PayrollAction", "ReasonCode", "SETTINGS", "RUNS", "SLIPS", "ADJUSTMENTS", "EMPLOYEES", "ATTENDANCE", "LEAVES"]
+__all__ = ["PayrollAction", "ReasonCode", "SETTINGS", "RUNS", "SLIPS", "ADJUSTMENTS", "NEXT_MONTH", "EMPLOYEES", "ATTENDANCE", "LEAVES"]

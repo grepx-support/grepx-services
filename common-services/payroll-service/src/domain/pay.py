@@ -6,12 +6,14 @@
 
 Monthly salary: the salary for the days employed this month, less unpaid leave (salary / days in month a day).
 Hourly: hours worked (clock-ins) x rate. Overtime: hours worked past the contracted weekly hours x weeks in the month,
-paid at the overtime multiple. Bonuses add; advances and other deductions come off the net."""
+paid at the overtime multiple. Adjustments (`adjustments.py`): bonuses add to gross; reimbursements are paid on top of
+the net, untaxed; advances and other deductions come off the net."""
 from __future__ import annotations
 
 import calendar
 from datetime import date
 
+from . import adjustments as adj
 from .countries import COUNTRIES
 
 WEEKS_PER_MONTH = 52 / 12
@@ -48,18 +50,17 @@ def earnings(employee: dict, month: str, worked_min: int, unpaid_days: float, s:
 
 def payslip(employee: dict, month: str, worked_min: int, unpaid_days: float, adjustments: list[dict], settings: dict) -> dict:
     s = settings["rates"]
-    lines = earnings(employee, month, worked_min, unpaid_days, s)
-    lines += [{"code": a["kind"], "label": a.get("note") or a["kind"].capitalize(), "amount": round(float(a["amount"]), 2)}
-              for a in adjustments if a["kind"] == "bonus"]
+    lines = earnings(employee, month, worked_min, unpaid_days, s) + adj.lines(adjustments, adj.EARNING)
     gross = round(sum(l["amount"] for l in lines), 2)
     basic = round(sum(l["amount"] for l in lines if l["code"] in ("salary", "unpaid", "hours")) * s.get("basic_pct", 100) / 100, 2)
     statutory = COUNTRIES[settings["country"]].deductions({"gross": gross, "basic": basic, "monthly_equivalent": gross}, s)
-    taken = [l for l in statutory if not l["employer"]] + [{"code": a["kind"], "label": a.get("note") or a["kind"].capitalize(),
-                                                           "amount": round(float(a["amount"]), 2), "employer": False}
-                                                          for a in adjustments if a["kind"] != "bonus"]
+    taken = [l for l in statutory if not l["employer"]] + [{**l, "employer": False} for l in adj.lines(adjustments, adj.TAKEN)]
     employer = [l for l in statutory if l["employer"]]
-    net = round(gross - sum(l["amount"] for l in taken), 2)
+    repaid = adj.lines(adjustments, adj.REPAID)
+    back = round(sum(l["amount"] for l in repaid), 2)
+    net = round(gross - sum(l["amount"] for l in taken) + back, 2)
     return {"employee_id": employee["_key"], "name": employee.get("name", ""), "position": employee.get("position", ""),
             "site_id": employee.get("home_site", ""), "month": month, "earnings": lines, "gross": gross, "basic": basic,
-            "deductions": taken, "employer": employer, "net": net, "cost": round(gross + sum(l["amount"] for l in employer), 2),
+            "deductions": taken, "employer": employer, "reimbursements": repaid, "net": net,
+            "cost": round(gross + sum(l["amount"] for l in employer) + back, 2),
             "worked_hours": round(worked_min / 60, 1), "unpaid_days": unpaid_days}

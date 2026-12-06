@@ -93,3 +93,24 @@ def test_payslips_go_out_only_once_locked_and_to_reachable_people(h):
     assert len(h.rows("notifications")) == 2
     assert h.call("payroll_requests", "payroll-service", {"tenant_id": "b2", "action": "SEND_PAYSLIP", "month": "2026-11",
                                                           "employee_id": "e1"}).reason == "NO_RUN"
+
+
+def test_reimbursement_is_paid_on_top_and_never_taxed():
+    s = merged({"country": "IN"})
+    plain = payslip(SALARIED, "2026-11", 0, 0, [], s)
+    slip = payslip(SALARIED, "2026-11", 0, 0, [{"kind": "reimbursement", "amount": 1250.5, "note": "Taxi to client"}], s)
+    assert slip["gross"] == plain["gross"] and slip["deductions"] == plain["deductions"]          # not pay: no PF, PT, TDS on it
+    assert slip["reimbursements"] == [{"code": "reimbursement", "label": "Taxi to client", "amount": 1250.5}]
+    assert slip["net"] == round(plain["net"] + 1250.5, 2) and slip["cost"] == round(plain["cost"] + 1250.5, 2)
+
+
+def test_next_open_month_skips_locked_months(h):
+    call(h, action="RUN", month="2026-11")
+    call(h, action="FINALISE", month="2026-11")
+    got = call(h, action="ADJUST", month="next", today="2026-11-28", employee_id="e1", kind="reimbursement", amount=900, note="Bills")
+    assert got.ok and got.fields["adjustment"]["month"] == "2026-12"                       # November is locked: December
+    assert call(h, action="ADJUST", month="next", today="2027-01-03", employee_id="e1", kind="advance", amount=1).fields["adjustment"]["month"] == "2027-01"
+    assert call(h, action="ADJUST", month="nope", employee_id="e1", kind="bonus", amount=1).reason == "INVALID_MONTH"
+    call(h, action="RUN", month="2026-12")
+    dec = {s["employee_id"]: s for s in call(h, action="MONTH", month="2026-12").fields["payslips"]}
+    assert dec["e1"]["reimbursements"][0]["amount"] == 900 and dec["e1"]["net"] == dec["e1"]["gross"] + 900   # basic country: no deductions
